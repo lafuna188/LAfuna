@@ -72,6 +72,12 @@ const SPEC_XLABELS = [
   { hz:'5k',   idx: 25 },
   { hz:'16k',  idx: 31 },
 ];
+// Simulated: expo-av metering only gives one overall level, so the bars are a
+// fixed voice-shaped curve plus noise driven by loudness, not a real FFT.
+// Output stays between about -91 and -44 dB, so the colour limits sit in that range:
+// at default settings the tallest bars turn red near the volume-alert level.
+const SPEC_AMBER_DB = -67;
+const SPEC_RED_DB   = -60;
 function genSpectrum(smoothDb, baseAvgDb) {
   const activity = Math.max(0, smoothDb - (baseAvgDb - 22));
   return SPEC_FREQS.map(freq => {
@@ -195,6 +201,8 @@ export default function App() {
     setIsMonitoring(false);
     setSmoothedDb(-60);
     setAlertState('idle');
+    spectrumRef.current = Array(SPEC_N).fill(-88);
+    setSpectrum(spectrumRef.current);
   };
 
   const pollMonitor = async () => {
@@ -366,17 +374,19 @@ export default function App() {
       {isLandscape ? (
         /* SIDEBAR (landscape) */
         <View style={s.sidebar}>
-          <Text style={s.appTitle}>VG</Text>
-          {isMonitoring && <View style={[s.livePill, {marginTop:6}]}><Text style={s.liveTxt}>● LIVE</Text></View>}
-          <View style={{marginTop:16}}>
-            {TABS.map(t => (
-              <TouchableOpacity key={t.key} onPress={() => setTab(t.key)}
-                style={[s.sideTab, tab === t.key && s.sideTabActive]}>
-                <Text style={[s.sideTabIcon, tab === t.key && {color:C.gold}]}>{t.icon}</Text>
-                <Text style={[s.sideTabTxt, tab === t.key && {color:C.gold, fontWeight:'700'}]}>{t.label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <Text style={s.appTitle}>VG</Text>
+            {isMonitoring && <View style={[s.livePill, {marginTop:6}]}><Text style={s.liveTxt}>● LIVE</Text></View>}
+            <View style={{marginTop:16}}>
+              {TABS.map(t => (
+                <TouchableOpacity key={t.key} onPress={() => setTab(t.key)}
+                  style={[s.sideTab, tab === t.key && s.sideTabActive]}>
+                  <Text style={[s.sideTabIcon, tab === t.key && {color:C.gold}]}>{t.icon}</Text>
+                  <Text style={[s.sideTabTxt, tab === t.key && {color:C.gold, fontWeight:'700'}]}>{t.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
         </View>
       ) : (
         /* TOP BAR (portrait) */
@@ -466,9 +476,9 @@ export default function App() {
         {tab === 'spectrum' && (
           <View>
             <View style={s.pageHeader}>
-              <View>
+              <View style={{ flex:1, marginRight:10 }}>
                 <Text style={s.pageTitle}>Спектр</Text>
-                <Text style={s.pageSub}>Частотний аналіз голосу в реальному часі</Text>
+                <Text style={s.pageSub}>Візуалізація гучності голосу (змодельовано, не частотний аналіз)</Text>
               </View>
               {isMonitoring && (
                 <View style={[s.livePill, {alignSelf:'center'}]}>
@@ -478,21 +488,20 @@ export default function App() {
             </View>
 
             <View style={s.specCard}>
-              {/* dB grid lines */}
-              {[-20,-40,-60,-80].map(db => {
-                const pct = (db + 90) / 90;
-                return (
-                  <View key={db} style={[s.specDbLine, { bottom: `${pct * 100}%` }]}>
-                    <Text style={s.specDbLbl}>{db}</Text>
-                  </View>
-                );
-              })}
-
-              {/* Bars */}
+              {/* Bars, with the grid inside so both share the same 180px scale */}
               <View style={s.specBars}>
+                {/* dB grid lines */}
+                {[-20,-40,-60,-80].map(db => {
+                  const pct = (db + 90) / 90;
+                  return (
+                    <View key={db} style={[s.specDbLine, { bottom: `${pct * 100}%` }]}>
+                      <Text style={s.specDbLbl}>{db}</Text>
+                    </View>
+                  );
+                })}
                 {spectrum.map((db, i) => {
                   const pct = Math.max(0, Math.min(1, (db + 90) / 90)) * 100;
-                  const color = db > -35 ? C.red : db > -55 ? C.amber : C.green;
+                  const color = db > SPEC_RED_DB ? C.red : db > SPEC_AMBER_DB ? C.amber : C.green;
                   return (
                     <View key={i} style={s.specBarTrack}>
                       <View style={[s.specBarFill, { height:`${pct}%`, backgroundColor:color }]}/>
@@ -517,8 +526,8 @@ export default function App() {
               <View style={[s.card, {padding:12, flexDirection:'row', alignItems:'center', gap:10}]}>
                 <Text style={{fontSize:18}}>🎙</Text>
                 <View style={{flex:1}}>
-                  <Text style={{color:C.text, fontSize:12, fontWeight:'600'}}>Аналіз активний</Text>
-                  <Text style={{color:C.mid, fontSize:11}}>Голосовий діапазон 100–4000 Гц підсвічено</Text>
+                  <Text style={{color:C.text, fontSize:12, fontWeight:'600'}}>Візуалізація активна</Text>
+                  <Text style={{color:C.mid, fontSize:11}}>Смуги змодельовані за загальною гучністю</Text>
                 </View>
                 <Text style={[s.gridVal, {color:METER_COLOR}]}>{Math.round(smoothDb)} dB</Text>
               </View>
