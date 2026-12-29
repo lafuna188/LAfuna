@@ -16,7 +16,7 @@
       "adaptiveIcon": {
         "backgroundColor": "#070A12"
       },
-      "versionCode": 3,
+      "versionCode": 4,
       "permissions": ["RECORD_AUDIO", "VIBRATE"]
     },
     "ios": {
