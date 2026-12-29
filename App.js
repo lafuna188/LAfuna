@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
-  StyleSheet, StatusBar, Platform, SafeAreaView, Switch, Alert,
+  StyleSheet, StatusBar, Platform, SafeAreaView, Switch, Alert, Share,
   useWindowDimensions,
 } from 'react-native';
 import { Audio } from 'expo-av';
@@ -55,6 +55,14 @@ const Divider = () => <View style={{ height:1, backgroundColor:C.border }}/>;
 const Lbl = ({ children, style }) => <Text style={[s.label, style]}>{children}</Text>;
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 const dbPct = db => clamp((db + 60) / 60, 0, 1) * 100;
+// Shares the raw log as JSON, the same format as the @vg:history record
+const shareLog = async (alerts) => {
+  try {
+    await Share.share({ title: 'VoiceGuard: журнал', message: JSON.stringify(alerts) });
+  } catch (_) {
+    Alert.alert('Помилка', 'Не вдалося поділитися журналом.');
+  }
+};
 const fmtTs = ts => new Date(ts).toLocaleTimeString('uk-UA', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
 
 // ─── SPECTRUM HELPERS ──────────────────────────────────────────────────────
@@ -649,11 +657,16 @@ export default function App() {
                 <Text style={s.pageSub}>{alerts.length ? `${alerts.length} сповіщень` : 'Порожньо'}</Text>
               </View>
               {alerts.length > 0 && (
-                <TouchableOpacity
-                  onPress={() => { setAlerts([]); AsyncStorage.removeItem(STORAGE.history).catch(()=>{}); }}
-                  style={s.smallBtn}>
-                  <Text style={s.smallBtnTxt}>Очистити</Text>
-                </TouchableOpacity>
+                <View style={{ flexDirection:'row', gap:8 }}>
+                  <TouchableOpacity onPress={() => shareLog(alerts)} style={s.smallBtn}>
+                    <Text style={s.smallBtnTxt}>Поділитися</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => { setAlerts([]); AsyncStorage.removeItem(STORAGE.history).catch(()=>{}); }}
+                    style={s.smallBtn}>
+                    <Text style={s.smallBtnTxt}>Очистити</Text>
+                  </TouchableOpacity>
+                </View>
               )}
             </View>
             {alerts.length === 0 ? (
